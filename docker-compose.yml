@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp
+      POSTGRES_DB: erp
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://erp:erp@db:5432/erp
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  worker:
+    build: .
+    command: ["python", "-m", "erp_agent.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://erp:erp@db:5432/erp
+    depends_on:
+      db: { condition: service_healthy }
+    deploy:
+      replicas: 2   # dois workers consumindo a mesma fila (SKIP LOCKED)
+
+  n8n:
+    image: n8nio/n8n:latest
+    profiles: ["n8n"]
+    ports: ["5678:5678"]
+    environment:
+      ERP_AGENT_URL: http://api:8000
+      ERP_AGENT_API_KEY: ${API_KEY:-}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    volumes: ["n8n_data:/home/node/.n8n"]
+
+volumes:
+  n8n_data:

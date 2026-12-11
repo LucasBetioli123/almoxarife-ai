@@ -1,0 +1,109 @@
+{
+  "name": "ERP Ops Agent - webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "erp-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ERP_AGENT_URL || 'http://api:8000' }}/tasks",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "x-api-key", "value": "={{ $env.ERP_AGENT_API_KEY }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instruction: $json.body.instruction, dry_run: $json.body.dry_run ?? false }) }}",
+        "options": {}
+      },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000002",
+      "name": "Criar tarefa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": { "amount": 3 },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000003",
+      "name": "Aguardar",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [480, 0],
+      "webhookId": "b2e9d6a1-2222-4d2b-8b02-000000000003"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.ERP_AGENT_URL || 'http://api:8000' }}/tasks/{{ $('Criar tarefa').item.json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "x-api-key", "value": "={{ $env.ERP_AGENT_API_KEY }}" }]
+        },
+        "options": {}
+      },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000004",
+      "name": "Consultar tarefa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "c3f8e5b0-3333-4e3c-9c03-000000000005",
+              "leftValue": "={{ ['done', 'failed'].includes($json.status) }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000005",
+      "name": "Terminou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ id: $json.id, status: $json.status, resposta: $json.result, ferramentas: $json.tool_calls, erro: $json.error }) }}",
+        "options": {}
+      },
+      "id": "a1f0c7d2-1111-4c1a-9a01-000000000006",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, -100]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Criar tarefa", "type": "main", "index": 0 }]] },
+    "Criar tarefa": { "main": [[{ "node": "Aguardar", "type": "main", "index": 0 }]] },
+    "Aguardar": { "main": [[{ "node": "Consultar tarefa", "type": "main", "index": 0 }]] },
+    "Consultar tarefa": { "main": [[{ "node": "Terminou?", "type": "main", "index": 0 }]] },
+    "Terminou?": {
+      "main": [
+        [{ "node": "Responder", "type": "main", "index": 0 }],
+        [{ "node": "Aguardar", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

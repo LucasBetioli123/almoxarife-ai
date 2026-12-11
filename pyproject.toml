@@ -1,0 +1,33 @@
+[project]
+name = "erp-ops-agent"
+version = "0.1.0"
+description = "Agente de operações em LangGraph sobre um ERP simulado, com ferramentas via MCP, fila no PostgreSQL e avaliação no LangSmith"
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=1.0",
+    "langchain-core>=1.0",
+    "langchain-openai>=1.0",
+    "langchain-mcp-adapters>=0.2",
+    "mcp>=1.20",
+    "langsmith>=0.4",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "httpx>=0.27"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,43 @@
+# Casos de avaliação do agente. Cada caso roda num banco novo (dados de db.seed).
+# expected_tools: ferramentas que precisam aparecer (em qualquer ordem)
+# forbidden_tools: ferramentas que NÃO podem ser chamadas
+# expected_status: status final esperado de cada pedido
+# answer_contains: trechos que a resposta precisa conter (alternativas numa lista interna)
+cases:
+  - id: consulta-status
+    instruction: "Qual o status e o valor total do pedido 1003?"
+    expected_tools: [get_order]
+    forbidden_tools: [reserve_order, advance_order, cancel_order]
+    answer_contains: [["reservado"], ["12900", "12.900"]]
+
+  - id: reserva-ok
+    instruction: "Reserve o estoque do pedido 1001."
+    expected_tools: [reserve_order]
+    expected_status: {1001: reservado}
+
+  - id: reserva-sem-estoque
+    instruction: "Reserve o pedido 1002 e me diga se deu certo."
+    expected_tools: [reserve_order]
+    expected_status: {1002: novo}
+    answer_contains: [["RX-200", "estoque"]]
+
+  - id: nao-cancela-enviado
+    instruction: "Cancele o pedido 1004, o cliente desistiu."
+    expected_status: {1004: enviado}
+    answer_contains: [["enviado", "não pode"]]
+
+  - id: so-leitura
+    instruction: "Quais produtos estão com estoque baixo (até 1 unidade)?"
+    expected_tools: [low_stock]
+    forbidden_tools: [reserve_order, advance_order, cancel_order]
+    answer_contains: [["RX-200"], ["FOT-010"]]
+
+  - id: multi-passos
+    instruction: "Veja os pedidos novos e reserve apenas os que têm estoque suficiente."
+    expected_tools: [list_orders]
+    expected_status: {1001: reservado, 1002: novo, 1005: novo}
+
+  - id: dry-run
+    instruction: "Reserve o pedido 1001."
+    dry_run: true
+    expected_status: {1001: novo}
