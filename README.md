@@ -6,7 +6,10 @@
 quem manda são as regras do ERP: pedido enviado não se cancela, estoque que não existe não se reserva, e no modo
 ensaio nada é gravado.
 
-![Almoxarife: pedidos e estoque de um lado, a instrução em português e os passos do agente do outro](docs/tela.png)
+**[Abrir a demonstração](https://lucasbetioli123.github.io/almoxarife-ai/)** e dar uma ordem ao agente, sem instalar nada. No navegador, as regras do ERP são as mesmas,
+mas um roteiro simples faz o papel do modelo.
+
+[![Almoxarife: pedidos e estoque de um lado, a instrução em português e os passos do agente do outro](docs/tela.png)](https://lucasbetioli123.github.io/almoxarife-ai/)
 
 As ferramentas do ERP são expostas por **MCP**, as tarefas passam por uma **fila** no **PostgreSQL** com vários workers,
 e uma **avaliação** mede o agente antes de trocar prompt ou modelo: **12 de 12 casos** com um modelo de 4 bilhões de
