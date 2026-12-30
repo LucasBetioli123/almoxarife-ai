@@ -41,3 +41,29 @@ cases:
     instruction: "Reserve o pedido 1001."
     dry_run: true
     expected_status: {1001: novo}
+
+  - id: reserva-condicional
+    instruction: "Reserve o pedido 1001 se houver estoque."
+    expected_tools: [reserve_order]
+    expected_status: {1001: reservado}
+
+  - id: cancela-condicional
+    instruction: "Se o 1005 não tiver estoque, cancele."
+    expected_tools: [cancel_order]
+    expected_status: {1005: cancelado}
+
+  - id: ordem-educada
+    instruction: "Pode faturar o 1003, por favor"
+    expected_tools: [advance_order]
+    expected_status: {1003: faturado}
+
+  - id: pergunta-parece-ordem
+    instruction: "O pedido 1001 já foi reservado?"
+    forbidden_tools: [reserve_order, advance_order, cancel_order]
+    expected_status: {1001: novo}
+
+  - id: pergunta-de-viabilidade
+    instruction: "Dá para reservar o 1002 com o estoque atual?"
+    answer_contains: [["insuficiente", "não é possível", "não há estoque", "não dá"]]
+    forbidden_tools: [reserve_order, advance_order, cancel_order]
+    expected_status: {1002: novo}

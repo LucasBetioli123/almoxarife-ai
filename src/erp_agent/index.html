@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>Almoxarife</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--viga:#f0641e;--coluna:#2c6697;--tinta:#13222e;--apagado:#546573;--linha:#d5dde3;--caixa:#d9b98c;--ok:#1b7a4b;--erro:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--tinta);font:16px/1.5 Barlow,system-ui,sans-serif;}
+.wrap{max-width:1200px;margin:auto;padding:0 max(3vw,16px)}
+header{background:#e6edf2;padding:26px 0 0}
+.topo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px;align-items:end}
+h1{font:700 48px/1 "Barlow Semi Condensed",sans-serif;margin:0 0 8px}
+h2{font:700 21px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 12px}
+p{margin:0}
+form{margin:20px 0 28px}
+textarea,button{font:inherit;color:inherit}
+textarea{display:block;width:100%;height:84px;resize:vertical;border:1px solid #9fb0bd;border-radius:6px;padding:10px 12px;background:#fff}
+.enviar{display:flex;gap:16px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.enviar button{min-height:44px;padding:0 20px;border:0;border-radius:6px;background:var(--tinta);color:#fff;font-weight:600;cursor:pointer}
+.enviar button:hover{background:#26404f}
+.enviar label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--tinta)}
+:focus-visible{outline:3px solid #58a6dd;outline-offset:2px}
+.estante{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-left:9px solid var(--coluna)}
+.vao{border-right:9px solid var(--coluna);display:flex;flex-direction:column;justify-content:end;height:236px}
+.caixas{display:flex;flex-wrap:wrap-reverse;align-content:flex-start;gap:3px;padding:0 8px;flex:1}
+.caixas i{width:calc(33.3% - 2px);max-width:38px;height:30px;background:linear-gradient(90deg,transparent 42%,#c19d6a 42% 58%,transparent 58%),var(--caixa);border-radius:2px}
+.caixas em{align-self:end;font-style:normal;font-size:14px;color:var(--erro);font-weight:600;padding-bottom:6px}
+.viga{flex:none;height:12px;background:var(--viga)}
+.etq{padding:8px;background:#fff;min-height:68px;font-size:14px;line-height:1.3}
+.etq b{display:block;font-size:20px}
+main.wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:52px;padding-top:34px;padding-bottom:60px}
+article{padding:16px 0;border-top:1px solid var(--linha)}
+article:first-of-type{border-top:0;padding-top:0}
+article h3{font-size:17px;font-weight:600;margin:0;line-height:1.35}
+.st{font-size:14px;font-weight:600;color:var(--apagado)}.st.done{color:var(--ok)}.st.failed{color:var(--erro)}
+ol{list-style:none;margin:8px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ol li{font:500 14px/1.4 Consolas,ui-monospace,monospace;background:#e6edf2;padding:4px 8px;border-radius:4px;overflow-wrap:anywhere}
+ol li.grava{background:#fde3d5}
+.resp{white-space:pre-wrap;overflow-wrap:anywhere;max-width:65ch}
+table{width:100%;border-collapse:collapse;margin-bottom:34px}
+td{padding:9px 10px 9px 0;border-top:1px solid var(--linha);vertical-align:top}
+tr:first-child td{border-top:0}
+td:last-child{text-align:right;padding-right:0;font-weight:600}
+td small{display:block;font-size:14px;color:var(--apagado)}
+.novo{color:var(--coluna)}.cancelado{color:var(--apagado)}.enviado,.faturado{color:var(--ok)}.reservado{color:#a53c04}
+.vazio,td.vazio{color:var(--apagado);text-align:left}
+@media(max-width:900px){.topo,main.wrap{grid-template-columns:minmax(0,1fr);gap:20px}main.wrap{gap:34px}form{margin-bottom:6px}}
+@media(max-width:520px){.estante{grid-template-columns:repeat(2,minmax(0,1fr))}.vao{height:220px}}
+</style>
+</head>
+<body>
+<header><div class="wrap topo">
+  <div>
+    <h1>Almoxarife</h1>
+    <p>Peça em português. O agente consulta o ERP, executa e mostra cada passo.</p>
+    <form id="pedir">
+      <textarea name="instruction" aria-label="Instrução para o agente" required minlength="5" maxlength="2000">Reserve o estoque do pedido 1001</textarea>
+      <div class="enviar"><button>Enviar ao agente</button><label><input type="checkbox" name="dry_run">Só simular</label></div>
+      <p id="aviso" class="st failed" role="status"></p>
+    </form>
+  </div>
+  <div class="estante" id="estante" aria-label="Estoque por produto"></div>
+</div></header>
+<main class="wrap">
+  <section><h2>Tarefas</h2><div id="tarefas"></div></section>
+  <section>
+    <h2>Pedidos</h2><table><tbody id="pedidos"></tbody></table>
+    <h2>Gravado no ERP</h2><table><tbody id="auditoria"></tbody></table>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, texto, cls) => { const e = document.createElement(tag); if (texto != null) e.textContent = texto; if (cls) e.className = cls; return e; };
+const junta = (pai, ...f) => { pai.append(...f); return pai; };
+const situacao = { pending: "Na fila", running: "Trabalhando", done: "Concluída", failed: "Falhou" };
+const GRAVA = ["reserve_order", "advance_order", "cancel_order"];
+const acao = { reserve_order: "Estoque reservado", advance_order: "Pedido avançou", cancel_order: "Pedido cancelado" };
+let visto = "";
+
+async function api(url, opcoes = {}) {
+  const chave = sessionStorage.getItem("chave");
+  const r = await fetch(url, { ...opcoes, headers: { "content-type": "application/json", ...(chave && { "x-api-key": chave }) } });
+  if (r.status === 401) {
+    const nova = prompt("Esta instalação pede uma chave de API:");
+    if (nova) { sessionStorage.setItem("chave", nova); return api(url, opcoes); }
+  }
+  if (!r.ok) throw new Error(`O servidor respondeu ${r.status}.`);
+  return r.json();
+}
+
+const passo = c => el("li", `${c.name}(${Object.values(c.args ?? {}).join(", ")})`, GRAVA.includes(c.name) ? "grava" : "");
+
+function desenhar(d) {
+  $("#estante").replaceChildren(...d.estoque.map(p => {
+    const caixas = el("div", null, "caixas");
+    caixas.append(...(p.estoque ? Array.from({ length: Math.min(p.estoque, 18) }, () => el("i")) : [el("em", "vazio")]));
+    return junta(el("div", null, "vao"), caixas, el("div", null, "viga"), junta(el("div", null, "etq"), el("b", p.estoque), p.nome));
+  }));
+  $("#tarefas").replaceChildren(...(d.tarefas.length ? d.tarefas.map(t => {
+    const a = junta(el("article"), el("h3", t.instruction), el("span", situacao[t.status] + (t.dry_run ? ", simulação" : t.status === "done" && !t.tool_calls?.some(c => GRAVA.includes(c.name)) ? ", só consulta" : ""), `st ${t.status}`));
+    if (t.tool_calls?.length) a.append(junta(el("ol"), ...t.tool_calls.map(passo)));
+    if (t.result || t.error) a.append(el("p", t.result || t.error, "resp"));
+    return a;
+  }) : [el("p", "Nenhuma tarefa ainda. Escreva a primeira ali em cima.", "vazio")]));
+  $("#pedidos").replaceChildren(...d.pedidos.map(o => junta(el("tr"), el("td", o.id),
+    junta(el("td", o.cliente), el("small", o.itens.map(i => `${i.qtd} × ${i.sku}`).join(", "))), el("td", o.status, o.status))));
+  $("#auditoria").replaceChildren(...(d.auditoria.length ? d.auditoria.map(a => junta(el("tr"),
+    junta(el("td", acao[a.acao] ?? a.acao), el("small", a.dados.reason ?? a.dados.to ?? "")), el("td", a.dados.order_id)))
+    : [junta(el("tr"), el("td", "Nada ainda.", "vazio"))]));
+}
+
+async function carregar() {
+  try {
+    const d = await api("/overview"), agora = JSON.stringify(d);
+    if (agora !== visto) { visto = agora; desenhar(d); }
+    $("#aviso").textContent = "";
+  } catch (e) { $("#aviso").textContent = e.message; }
+}
+
+$("#pedir").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api("/tasks", { method: "POST", body: JSON.stringify({ instruction: f.instruction.value, dry_run: f.dry_run.checked }) });
+    f.instruction.value = "";
+    await carregar();
+  } catch (err) { $("#aviso").textContent = err.message; }
+};
+(async function ciclo() { await carregar(); setTimeout(ciclo, 2000); })();
+</script>
+</body>
+</html>

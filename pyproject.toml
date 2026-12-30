@@ -8,7 +8,7 @@ dependencies = [
     "langchain-core>=1.0",
     "langchain-openai>=1.0",
     "langchain-mcp-adapters>=0.2",
-    "mcp>=1.20",
+    "mcp>=1.20,<2",
     "langsmith>=0.4",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
@@ -26,6 +26,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+erp_agent = ["index.html"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

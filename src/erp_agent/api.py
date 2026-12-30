@@ -5,11 +5,15 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
-from .db import init_db, make_engine, make_session_factory, seed
+from .db import AgentTask, AuditLog, Product, init_db, make_engine, make_session_factory, seed
+from .erp import list_orders
 from .task_queue import TaskQueue
 
 
@@ -48,6 +52,23 @@ def create_app(session_factory=None) -> FastAPI:
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/", include_in_schema=False)
+    def page():
+        return FileResponse(Path(__file__).with_name("index.html"))
+
+    @app.get("/overview", dependencies=[Depends(auth)])
+    def overview():
+        """O que a tela mostra: estoque, pedidos, últimas tarefas e últimas escritas no ERP."""
+        with session_factory() as s:
+            return {
+                "estoque": [{"sku": p.sku, "nome": p.name, "estoque": p.stock}
+                            for p in s.scalars(select(Product).order_by(Product.sku))],
+                "pedidos": list_orders(s),
+                "tarefas": [_out(t) for t in s.scalars(select(AgentTask).order_by(AgentTask.id.desc()).limit(20))],
+                "auditoria": [{"ator": a.actor, "acao": a.action, "dados": a.payload}
+                              for a in s.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(8))],
+            }
 
     @app.post("/tasks", status_code=202, response_model=TaskOut, dependencies=[Depends(auth)])
     def create_task(body: TaskIn):

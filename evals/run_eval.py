@@ -72,7 +72,7 @@ async def run_local(cases: list[dict]) -> dict:
         print(f"{case['id']:22s} pass={r['scores']['pass']:.0f}  {r['scores']}")
     summary = {k: sum(r["scores"].get(k, 0) for r in rows) / len(rows)
                for k in ("pass", "tools", "no_forbidden", "status", "answer")}
-    return {"model": os.getenv("LLM_MODEL", "qwen3:4b"), "summary": summary, "cases": rows}
+    return {"model": os.getenv("LLM_MODEL", "qwen3:4b-instruct"), "summary": summary, "cases": rows}
 
 
 def run_langsmith(cases: list[dict]) -> None:

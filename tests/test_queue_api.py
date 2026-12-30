@@ -19,10 +19,21 @@ def test_api_enqueue_and_get(factory):
     assert client.get("/tasks/999").status_code == 404
 
 
+def test_page_and_overview(factory):
+    client = TestClient(create_app(factory))
+    assert "Almoxarife" in client.get("/").text
+    client.post("/tasks", json={"instruction": "Liste os pedidos novos"})
+    data = client.get("/overview").json()
+    assert {p["sku"] for p in data["estoque"]} == {"CAD-100", "RX-200", "AUT-050", "FOT-010"}
+    assert [o["id"] for o in data["pedidos"]] == [1001, 1002, 1003, 1004, 1005]
+    assert data["tarefas"][0]["instruction"] == "Liste os pedidos novos"
+
+
 def test_api_key(factory, monkeypatch):
     monkeypatch.setenv("API_KEY", "segredo")
     client = TestClient(create_app(factory))
     assert client.post("/tasks", json={"instruction": "Liste pedidos"}).status_code == 401
+    assert client.get("/overview").status_code == 401
     ok = client.post("/tasks", json={"instruction": "Liste pedidos"}, headers={"x-api-key": "segredo"})
     assert ok.status_code == 202
 
@@ -34,6 +45,7 @@ async def test_worker_completes_task(factory):
     model = ScriptedChatModel(script=[
         AIMessage(content="", tool_calls=[call("get_order", "c1", order_id=1003)]),
         AIMessage(content="O pedido 1003 está reservado."),
+        AIMessage(content="PERGUNTA"),  # conferência: era ordem ou pergunta?
     ])
     graph = build_graph(model, local_langchain_tools(factory))
     assert await process_one(queue, graph) is True

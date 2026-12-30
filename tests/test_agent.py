@@ -61,3 +61,37 @@ async def test_business_error_is_returned_to_model(factory):
     state = await graph.ainvoke({"messages": [("user", "Reserve 1002")], "dry_run": False, "writes_done": 0})
     tool_msg = state["messages"][2]
     assert "Estoque insuficiente" in json.loads(tool_msg.content)["erro"]
+
+
+@pytest.mark.asyncio
+async def test_claimed_write_that_never_ran_is_caught(factory):
+    """O qwen3:4b respondeu "✅ Reservado" sem chamar reserve_order."""
+    script = [
+        AIMessage(content="", tool_calls=[call("get_order", "c1", order_id=1001)]),
+        AIMessage(content="Tem estoque. Estou reservando o pedido."),
+        AIMessage(content="ORDEM"),
+        AIMessage(content="", tool_calls=[call("reserve_order", "c2", order_id=1001)]),
+        AIMessage(content="Pedido 1001 reservado."),
+    ]
+    out = await run_task(graph_with(factory, script), "Reserve o pedido 1001 se houver estoque")
+    assert out["writes"] == 1 and out["answer"] == "Pedido 1001 reservado."
+    with factory() as s:
+        assert s.get(Product, "CAD-100").stock == 2
+
+
+@pytest.mark.asyncio
+async def test_order_never_executed_is_reported(factory):
+    script = [AIMessage(content="Falta estoque de RX-200."), AIMessage(content="ORDEM"), AIMessage(content="Nada a fazer.")]
+    out = await run_task(graph_with(factory, script), "Dá para reservar o 1002?")
+    assert out["writes"] == 0 and out["answer"] == "Nada foi gravado no ERP.\n\nFalta estoque de RX-200."
+
+
+@pytest.mark.asyncio
+async def test_question_keeps_its_answer(factory):
+    script = [
+        AIMessage(content="", tool_calls=[call("get_order", "c1", order_id=1003)]),
+        AIMessage(content="O pedido 1003 está reservado."),
+        AIMessage(content="PERGUNTA"),
+    ]
+    out = await run_task(graph_with(factory, script), "Qual o status do pedido 1003?")
+    assert out["writes"] == 0 and out["answer"] == "O pedido 1003 está reservado."

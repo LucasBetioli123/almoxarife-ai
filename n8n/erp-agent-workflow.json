@@ -9,7 +9,7 @@
         "options": {}
       },
       "id": "a1f0c7d2-1111-4c1a-9a01-000000000001",
-      "name": "Webhook",
+      "name": "Webhook", "webhookId": "a1f0c7d2-1111-4c1a-9a01-000000000001",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [0, 0]
