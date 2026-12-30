@@ -19,6 +19,10 @@ services:
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 20
 
   worker:
     build: .
@@ -27,7 +31,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://erp:erp@db:5432/erp
     depends_on:
-      db: { condition: service_healthy }
+      api: { condition: service_healthy }   # a API cria as tabelas e os dados de exemplo
     deploy:
       replicas: 2   # dois workers consumindo a mesma fila (SKIP LOCKED)
 

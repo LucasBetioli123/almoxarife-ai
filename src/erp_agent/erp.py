@@ -17,11 +17,16 @@ class ErpError(Exception):
     """Erro de regra de negócio, devolvido ao agente como mensagem legível."""
 
 
-def _order(session: Session, order_id: int) -> Order:
-    order = session.get(Order, order_id)
+def _order(session: Session, order_id: int, lock: bool = False) -> Order:
+    order = session.get(Order, order_id, with_for_update=lock or None)
     if order is None:
         raise ErpError(f"Pedido {order_id} não existe.")
     return order
+
+
+def _lock_products(session: Session, order: Order) -> dict[str, Product]:
+    """Trava os produtos do pedido sempre na mesma ordem, para dois pedidos não se travarem um ao outro."""
+    return {sku: session.get(Product, sku, with_for_update=True) for sku in sorted({i.sku for i in order.items})}
 
 
 def _order_dict(order: Order) -> dict:
@@ -67,19 +72,20 @@ def low_stock(session: Session, threshold: int = 2) -> list[dict]:
 
 def reserve_order(session: Session, order_id: int, actor: str = "agent") -> dict:
     """Reserva o estoque de todos os itens. Tudo ou nada."""
-    order = _order(session, order_id)
+    order = _order(session, order_id, lock=True)
     if order.status != "novo":
         raise ErpError(f"Pedido {order_id} está '{order.status}'; só pedidos 'novo' podem ser reservados.")
+    products = _lock_products(session, order)
     missing = []
     for item in order.items:
-        product = session.get(Product, item.sku, with_for_update=True)
+        product = products[item.sku]
         if product.stock < item.qty:
             missing.append({"sku": item.sku, "pedido": item.qty, "disponivel": product.stock})
     if missing:
         session.rollback()
         raise ErpError(f"Estoque insuficiente para o pedido {order_id}: {missing}")
     for item in order.items:
-        session.get(Product, item.sku).stock -= item.qty
+        products[item.sku].stock -= item.qty
     order.status = "reservado"
     _audit(session, actor, "reserve_order", {"order_id": order_id})
     session.commit()
@@ -88,7 +94,7 @@ def reserve_order(session: Session, order_id: int, actor: str = "agent") -> dict
 
 def advance_order(session: Session, order_id: int, actor: str = "agent") -> dict:
     """Avança o pedido para a próxima etapa (reservado -> faturado -> enviado)."""
-    order = _order(session, order_id)
+    order = _order(session, order_id, lock=True)
     nxt = NEXT_STATUS.get(order.status)
     if nxt is None:
         raise ErpError(f"Pedido {order_id} está '{order.status}' e não pode avançar.")
@@ -99,14 +105,15 @@ def advance_order(session: Session, order_id: int, actor: str = "agent") -> dict
 
 
 def cancel_order(session: Session, order_id: int, reason: str, actor: str = "agent") -> dict:
-    order = _order(session, order_id)
+    order = _order(session, order_id, lock=True)
     if order.status in ("enviado", "cancelado"):
         raise ErpError(f"Pedido {order_id} está '{order.status}' e não pode ser cancelado.")
     if not reason or len(reason.strip()) < 5:
         raise ErpError("Informe um motivo para o cancelamento.")
     if order.status in ("reservado", "faturado"):
+        products = _lock_products(session, order)
         for item in order.items:  # devolve o estoque reservado
-            session.get(Product, item.sku).stock += item.qty
+            products[item.sku].stock += item.qty
     order.status = "cancelado"
     _audit(session, actor, "cancel_order", {"order_id": order_id, "reason": reason.strip()})
     session.commit()
